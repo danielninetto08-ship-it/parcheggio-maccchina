@@ -19,6 +19,6 @@ IMPORTANTE
 - Il rilevamento funziona con l'app APERTA e lo schermo ACCESO (meglio con il telefono sul supporto in auto).
   Se blocchi lo schermo o apri un'altra app, iPhone e Android sospendono il GPS delle pagine web.
   In quel caso non rileva piu' le fermate: usa il tasto "segna qui" quando parcheggi.
-- I dati restano solo sul tuo telefono. La mappa usa OpenStreetMap con lo stile CARTO.
-- La mappa e' Leaflet + OpenStreetMap, con uno stile chiaro simile ad Apple Maps: la vera mappa di Apple (MapKit)
+- I dati restano solo sul tuo telefono.
+- La mappa e' OpenStreetMap (tile.openstreetmap.org) con Leaflet. La vera mappa di Apple (MapKit)
   richiede un account sviluppatore a pagamento.

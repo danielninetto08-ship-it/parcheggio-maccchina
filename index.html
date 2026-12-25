@@ -82,7 +82,7 @@
 </head>
 <body>
 <div id="map" aria-label="Mappa"></div>
-<div id="attr">© OpenStreetMap · © CARTO</div>
+<div id="attr">© OpenStreetMap contributors</div>
 
 <header id="top" class="glass" aria-live="polite">
   <div id="vel"><span id="v">–</span><small>km/h</small></div>
@@ -161,12 +161,11 @@
   /* ---------- mappa ---------- */
   var map=null, tileL=null, meM=null, meC=null, pinM=null, segui=true, primoFix=true;
   var PIN_HTML='<svg class="pin" viewBox="0 0 38 48" aria-hidden="true"><path d="M19 47C19 47 3 31 3 18a16 16 0 0 1 32 0c0 13-16 29-16 29z" fill="#ff3b30" stroke="#fff" stroke-width="2.5"/><circle cx="19" cy="18" r="9.5" fill="#fff"/><text x="19" y="23" text-anchor="middle" font-family="-apple-system,Arial,sans-serif" font-size="14" font-weight="700" fill="#ff3b30">P</text></svg>';
-  var TILE={light:"https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",dark:"https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"};
-  function scuro(){return !!(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);}
+  var TILE="https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   function tema(){
     if(!map) return;
     if(tileL) tileL.remove();
-    tileL=L.tileLayer(scuro()?TILE.dark:TILE.light,{subdomains:"abcd",maxZoom:20,maxNativeZoom:19}).addTo(map);
+    tileL=L.tileLayer(TILE,{maxZoom:19,attribution:"© OpenStreetMap contributors"}).addTo(map);
   }
   function iniziaMappa(){
     if(!window.L){ errore("Non riesco a caricare la mappa: controlla la connessione e riapri l'app."); return; }
@@ -174,7 +173,6 @@
     map=L.map("map",{zoomControl:false,attributionControl:false}).setView(c,z);
     tema();
     map.on("dragstart",function(){segui=false; $("b-me").classList.remove("on");});
-    if(window.matchMedia){ try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",tema);}catch(e){} }
     disegnaPin();
   }
   function disegnaPin(){
