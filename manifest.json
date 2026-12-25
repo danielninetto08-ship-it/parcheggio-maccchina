@@ -1,0 +1,17 @@
+{
+  "name": "Dove ho parcheggiato",
+  "short_name": "Parcheggio",
+  "description": "Mette un pin sulla mappa dove lasci l'auto",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "it",
+  "background_color": "#e9e7e1",
+  "theme_color": "#0a84ff",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

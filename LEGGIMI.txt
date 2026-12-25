@@ -1,0 +1,24 @@
+DOVE HO PARCHEGGIATO - app installabile (PWA)
+
+1. Carica TUTTA questa cartella su un hosting gratuito con https (GitHub Pages, Netlify Drop, Cloudflare Pages).
+   Il GPS funziona solo su indirizzi https.
+2. Apri l'indirizzo dal telefono e installa:
+   - iPhone/iPad (Safari): Condividi > Aggiungi a schermata Home
+   - Android (Chrome): menu > Installa app
+3. Alla prima apertura premi "Attiva la posizione" e consenti l'accesso alla posizione.
+
+COME FUNZIONA
+- Sopra i 20 km/h (due letture di fila) l'app capisce che sei in auto e toglie il pin.
+- Quando ti fermi (sotto i 3 km/h) per 15 secondi mette un pin rosso "P" nel punto in cui sei fermo.
+- Il pin resta, anche se chiudi e riapri l'app, finche' non riparti oltre i 20 km/h.
+- Toccando il pin (o il tasto con l'auto) vedi da quanto e' parcheggiata, la distanza e "Indicazioni a piedi" su Apple Maps.
+- Tasti a destra: centra su di me / vai alla mia auto / segna qui il parcheggio a mano / impostazioni.
+- Nelle impostazioni puoi cambiare i 20 km/h e i 15 secondi (con 0 il pin compare appena ti fermi).
+
+IMPORTANTE
+- Il rilevamento funziona con l'app APERTA e lo schermo ACCESO (meglio con il telefono sul supporto in auto).
+  Se blocchi lo schermo o apri un'altra app, iPhone e Android sospendono il GPS delle pagine web.
+  In quel caso non rileva piu' le fermate: usa il tasto "segna qui" quando parcheggi.
+- I dati restano solo sul tuo telefono. La mappa usa OpenStreetMap con lo stile CARTO.
+- La mappa e' Leaflet + OpenStreetMap, con uno stile chiaro simile ad Apple Maps: la vera mappa di Apple (MapKit)
+  richiede un account sviluppatore a pagamento.

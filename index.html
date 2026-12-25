@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dove ho parcheggiato</title>
+<meta name="theme-color" content="#0a84ff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Parcheggio">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+  :root{
+    --glass:rgba(255,255,255,.78); --glass-line:rgba(0,0,0,.08); --fg:#1c1c1e; --muted:#6c6c70;
+    --accent:#0a84ff; --accent-fg:#fff; --danger:#d70015; --ok:#248a3d;
+    --shadow:0 4px 24px rgba(0,0,0,.18);
+    --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{--glass:rgba(34,34,38,.78);--glass-line:rgba(255,255,255,.12);--fg:#f2f2f7;--muted:#a1a1a8;--accent:#4da3ff;--accent-fg:#001a33;--danger:#ff6b6b;--ok:#5ad27a;--shadow:0 4px 24px rgba(0,0,0,.5)}
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#e9e7e1;font-family:var(--font);color:var(--fg);overscroll-behavior:none}
+  @media (prefers-color-scheme: dark){html,body{background:#1b1b1d}}
+  [hidden]{display:none!important}
+  #map{position:fixed;inset:0}
+  .glass{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border:1px solid var(--glass-line);box-shadow:var(--shadow)}
+  #attr{position:fixed;left:8px;bottom:max(6px,env(safe-area-inset-bottom));z-index:400;font-size:10px;color:var(--muted);background:var(--glass);padding:1px 6px;border-radius:6px;pointer-events:none}
+  #top{position:fixed;z-index:500;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(70px,calc(env(safe-area-inset-right) + 64px));
+    border-radius:18px;padding:10px 14px;display:flex;align-items:center;gap:14px}
+  #vel{display:flex;align-items:baseline;gap:4px;min-width:84px}
+  #v{font-size:40px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+  #vel small{font-size:13px;color:var(--muted);font-weight:600}
+  #stato{font-size:14px;line-height:1.3;font-weight:600}
+  #stato.park{color:var(--ok)} #stato.guida{color:var(--accent)}
+  #top{flex-wrap:wrap}
+  #b-gps{flex-basis:100%;min-height:40px;padding:8px 14px}
+  #fab{position:fixed;z-index:500;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
+  #fab button{width:48px;height:48px;border:0;background:transparent;color:var(--accent);display:grid;place-items:center;cursor:pointer;padding:0}
+  #fab button + button{border-top:1px solid var(--glass-line)}
+  #fab button.on{background:var(--accent);color:var(--accent-fg)}
+  #fab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #fab svg .f{fill:currentColor;stroke:none}
+  button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  #toast{position:fixed;z-index:700;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 84px);background:rgba(28,28,30,.92);color:#fff;
+    padding:10px 16px;border-radius:12px;font-size:14px;max-width:min(90vw,380px);text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
+  #toast.on{opacity:1}
+  #scheda{position:fixed;z-index:600;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 22px);
+    max-width:460px;margin:0 auto;border-radius:20px;padding:16px}
+  #scheda h2{margin:0 0 2px;font-size:18px}
+  #scheda p{margin:0 0 12px;color:var(--muted);font-size:14px}
+  .azioni{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{flex:1;min-width:120px;font:inherit;font-weight:600;font-size:15px;text-align:center;text-decoration:none;cursor:pointer;border-radius:12px;padding:12px 14px;min-height:44px;border:1px solid transparent;display:inline-flex;align-items:center;justify-content:center}
+  .btn.p{background:var(--accent);color:var(--accent-fg)}
+  .btn.s{background:transparent;color:var(--fg);border-color:var(--glass-line)}
+  .btn.d{background:transparent;color:var(--danger);border-color:var(--glass-line)}
+  .velo{position:fixed;inset:0;z-index:800;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.35)}
+  .velo .box{width:100%;max-width:400px;border-radius:24px;padding:22px}
+  .velo h1{margin:0 0 6px;font-size:24px}
+  .velo p{margin:0 0 12px;color:var(--muted);font-size:15px;line-height:1.45}
+  .velo p b{color:var(--fg)}
+  #err{color:var(--danger);font-size:14px;min-height:1.2em;margin:8px 0 0}
+  #imp label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
+  #imp input{width:100%;font:inherit;font-size:17px;padding:12px;border-radius:12px;border:1px solid var(--glass-line);background:transparent;color:var(--fg)}
+  #imp small{display:block;color:var(--muted);margin-top:4px;font-size:12.5px}
+  /* segnaposto sulla mappa */
+  .io{width:22px;height:22px;position:relative}
+  .io .alone{position:absolute;inset:-9px;border-radius:50%;background:rgba(10,132,255,.22);animation:pulsa 2.2s ease-out infinite}
+  .io .punto{position:absolute;inset:0;border-radius:50%;background:#0a84ff;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.4)}
+  @keyframes pulsa{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+  .pin{width:38px;height:48px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.4));animation:cade .35s ease-out}
+  @keyframes cade{0%{transform:translateY(-30px);opacity:0}100%{transform:none;opacity:1}}
+  .leaflet-container{font-family:var(--font);background:#e9e7e1}
+  @media (prefers-color-scheme: dark){.leaflet-container{background:#1b1b1d}}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+</head>
+<body>
+<div id="map" aria-label="Mappa"></div>
+<div id="attr">© OpenStreetMap · © CARTO</div>
+
+<header id="top" class="glass" aria-live="polite">
+  <div id="vel"><span id="v">–</span><small>km/h</small></div>
+  <div id="stato">In attesa della posizione</div>
+  <button id="b-gps" class="btn p" type="button" hidden>Attiva il GPS</button>
+</header>
+
+<nav id="fab" class="glass" aria-label="Comandi mappa">
+  <button id="b-me" type="button" aria-label="Centra su di me" title="Centra su di me"><svg viewBox="0 0 24 24"><path class="f" d="M3.5 11.2 20.5 3.5l-7.7 17-1.9-7.4z"/></svg></button>
+  <button id="b-auto" type="button" aria-label="Vai alla mia auto" title="Vai alla mia auto"><svg viewBox="0 0 24 24"><path d="M5 17v-5l1.7-4.5A2 2 0 0 1 8.6 6h6.8a2 2 0 0 1 1.9 1.5L19 12v5"/><path d="M3.5 12h17M6.5 17v2M17.5 17v2"/><circle cx="8" cy="14.7" r=".6" class="f"/><circle cx="16" cy="14.7" r=".6" class="f"/></svg></button>
+  <button id="b-segna" type="button" aria-label="Segna qui il parcheggio" title="Segna qui il parcheggio"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 12 3.5 6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><path d="M12 7.5v5M9.5 10h5"/></svg></button>
+  <button id="b-imp" type="button" aria-label="Impostazioni" title="Impostazioni"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+</nav>
+
+<div id="toast" role="status"></div>
+
+<section id="scheda" class="glass" hidden aria-live="polite">
+  <h2>Auto parcheggiata</h2>
+  <p id="s-info"></p>
+  <div class="azioni">
+    <a id="l-apple" class="btn p" target="_blank" rel="noopener">Indicazioni a piedi</a>
+    <a id="l-google" class="btn s" target="_blank" rel="noopener">Google Maps</a>
+    <button id="s-rimuovi" class="btn d" type="button">Rimuovi pin</button>
+    <button id="s-chiudi" class="btn s" type="button">Chiudi</button>
+  </div>
+</section>
+
+<section id="imp" class="velo" hidden>
+  <div class="box glass" role="dialog" aria-labelledby="imp-t">
+    <h1 id="imp-t">Impostazioni</h1>
+    <label for="i-soglia">Velocità per capire che sei in auto (km/h)</label>
+    <input id="i-soglia" type="number" inputmode="numeric" min="5" max="80" step="1">
+    <small>Sopra questa velocità l'app capisce che stai guidando e toglie il pin.</small>
+    <label for="i-sosta">Secondi da fermo prima di mettere il pin</label>
+    <input id="i-sosta" type="number" inputmode="numeric" min="0" max="300" step="1">
+    <small>Con 0 il pin compare appena ti fermi. Un valore più alto evita pin ai semafori.</small>
+    <div class="azioni" style="margin-top:16px"><button id="i-ok" class="btn p" type="button">Fatto</button></div>
+  </div>
+</section>
+
+<section id="avvio" class="velo">
+  <div class="box glass">
+    <h1>Dove ho parcheggiato</h1>
+    <p>Quando vai <b>oltre i 20 km/h</b> l'app capisce che sei in auto. Appena ti fermi mette un <b>pin sulla mappa</b>, che resta lì finché non riparti.</p>
+    <p><b>Tieni l'app aperta e lo schermo acceso</b> (meglio con il telefono sul supporto): i telefoni sospendono il GPS delle pagine web quando blocchi lo schermo o cambi app.</p>
+    <button id="avvia" class="btn p" type="button" style="width:100%">Attiva la posizione</button>
+    <p id="err" role="alert"></p>
+  </div>
+</section>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id);};
+  var KS="parcheggio-stato", KC="parcheggio-cfg", KA="parcheggio-avviato";
+  var STOP_V=3;           /* sotto i 3 km/h si considera fermo */
+  function clamp(x,a,b){return Math.min(b,Math.max(a,x));}
+
+  /* ---------- impostazioni e stato (salvati sul telefono) ---------- */
+  var cfg={soglia:20,sosta:15};
+  try{var c=JSON.parse(localStorage.getItem(KC)||"null"); if(c){ if(isFinite(c.soglia)) cfg.soglia=+c.soglia; if(isFinite(c.sosta)) cfg.sosta=+c.sosta; }}catch(e){}
+  cfg.soglia=clamp(Math.round(cfg.soglia),5,80); cfg.sosta=clamp(Math.round(cfg.sosta),0,300);
+  var S={mode:"attesa",pin:null};   /* mode: attesa | guida | parcheggiata */
+  try{
+    var s=JSON.parse(localStorage.getItem(KS)||"null");
+    if(s&&typeof s==="object"){
+      if(["attesa","guida","parcheggiata"].indexOf(s.mode)>=0) S.mode=s.mode;
+      if(s.pin&&isFinite(s.pin.lat)&&isFinite(s.pin.lon)) S.pin={lat:+s.pin.lat,lon:+s.pin.lon,t:+s.pin.t||Date.now()};
+      if(S.mode==="parcheggiata"&&!S.pin) S.mode="attesa";
+      if(S.mode!=="parcheggiata") S.pin=null;
+    }
+  }catch(e){}
+  function salva(){try{localStorage.setItem(KS,JSON.stringify(S));}catch(e){}}
+  function salvaCfg(){try{localStorage.setItem(KC,JSON.stringify(cfg));}catch(e){}}
+
+  /* ---------- mappa ---------- */
+  var map=null, tileL=null, meM=null, meC=null, pinM=null, segui=true, primoFix=true;
+  var PIN_HTML='<svg class="pin" viewBox="0 0 38 48" aria-hidden="true"><path d="M19 47C19 47 3 31 3 18a16 16 0 0 1 32 0c0 13-16 29-16 29z" fill="#ff3b30" stroke="#fff" stroke-width="2.5"/><circle cx="19" cy="18" r="9.5" fill="#fff"/><text x="19" y="23" text-anchor="middle" font-family="-apple-system,Arial,sans-serif" font-size="14" font-weight="700" fill="#ff3b30">P</text></svg>';
+  var TILE={light:"https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",dark:"https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"};
+  function scuro(){return !!(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);}
+  function tema(){
+    if(!map) return;
+    if(tileL) tileL.remove();
+    tileL=L.tileLayer(scuro()?TILE.dark:TILE.light,{subdomains:"abcd",maxZoom:20,maxNativeZoom:19}).addTo(map);
+  }
+  function iniziaMappa(){
+    if(!window.L){ errore("Non riesco a caricare la mappa: controlla la connessione e riapri l'app."); return; }
+    var c=S.pin?[S.pin.lat,S.pin.lon]:[41.9,12.5], z=S.pin?17:6;
+    map=L.map("map",{zoomControl:false,attributionControl:false}).setView(c,z);
+    tema();
+    map.on("dragstart",function(){segui=false; $("b-me").classList.remove("on");});
+    if(window.matchMedia){ try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",tema);}catch(e){} }
+    disegnaPin();
+  }
+  function disegnaPin(){
+    if(!map) return;
+    if(pinM){pinM.remove(); pinM=null;}
+    if(S.pin){
+      pinM=L.marker([S.pin.lat,S.pin.lon],{icon:L.divIcon({className:"",html:PIN_HTML,iconSize:[38,48],iconAnchor:[19,46]}),keyboard:false}).addTo(map);
+      pinM.on("click",function(){mostraScheda(false);});
+    }
+  }
+  function disegnaMe(f){
+    if(!map) return;
+    var ll=[f.lat,f.lon];
+    if(!meM){
+      meM=L.marker(ll,{icon:L.divIcon({className:"",html:'<div class="io"><div class="alone"></div><div class="punto"></div></div>',iconSize:[22,22],iconAnchor:[11,11]}),interactive:false,keyboard:false}).addTo(map);
+      meC=L.circle(ll,{radius:f.acc||20,color:"#0a84ff",weight:1,opacity:.4,fillColor:"#0a84ff",fillOpacity:.1,interactive:false}).addTo(map);
+    }else{ meM.setLatLng(ll); meC.setLatLng(ll); meC.setRadius(f.acc||20); }
+    if(primoFix){ primoFix=false; if(!S.pin||segui) map.setView(ll,17,{animate:false}); }
+    else if(segui) map.setView(ll,Math.max(map.getZoom(),16),{animate:true});
+  }
+
+  /* ---------- utilità ---------- */
+  function dist(a,b){
+    var R=6371000, r=Math.PI/180, dLat=(b.lat-a.lat)*r, dLon=(b.lon-a.lon)*r;
+    var x=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLon/2)*Math.sin(dLon/2);
+    return 2*R*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+  }
+  function ora(t){return new Date(t).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});}
+  function durata(ms){
+    var m=Math.floor(ms/60000); if(m<1) return "pochi istanti";
+    if(m<60) return m+" min";
+    var h=Math.floor(m/60); m=m%60; return h+" h"+(m?" "+m+" min":"");
+  }
+  var tt=null;
+  function toast(t){var e=$("toast"); e.textContent=t; e.classList.add("on"); clearTimeout(tt); tt=setTimeout(function(){e.classList.remove("on");},3200);}
+  function errore(t){$("err").textContent=t||"";}
+
+  /* ---------- riconoscimento: guida, fermata, pin ---------- */
+  var lastFix=null, hi=0, stop=null, vibra=true;
+  function onFix(p){
+    var c=p.coords; if(!c||!isFinite(c.latitude)||!isFinite(c.longitude)) return;
+    var acc=isFinite(c.accuracy)?c.accuracy:50;
+    if(acc>150) return;                       /* segnale troppo impreciso */
+    var now=Date.now(), v=0;
+    if(c.speed!=null && isFinite(c.speed) && c.speed>=0) v=c.speed*3.6;
+    else if(lastFix){                         /* il telefono non da' la velocita': la calcolo dagli spostamenti */
+      var dt=(now-lastFix.t)/1000;
+      if(dt<1) v=lastFix.v;
+      else{
+        var d=dist(lastFix,{lat:c.latitude,lon:c.longitude});
+        v=d<Math.max(5,0.5*acc)?0:d/dt*3.6;
+      }
+    }
+    var f={lat:c.latitude,lon:c.longitude,acc:acc,t:now,v:v};
+    lastFix=f;
+    disegnaMe(f);
+    if(v>cfg.soglia) hi++; else hi=0;
+    if(hi>=2){                                /* due letture di fila sopra soglia: sei in auto */
+      stop=null;
+      if(S.mode!=="guida"){ S.mode="guida"; S.pin=null; disegnaPin(); $("scheda").hidden=true; salva(); }
+    }
+    if(S.mode==="guida"){
+      if(v<STOP_V){ if(!stop) stop={since:now,pts:[]}; stop.pts.push([f.lat,f.lon]); }
+      else stop=null;
+    }
+    ui();
+  }
+  function piazza(lat,lon){
+    S.pin={lat:lat,lon:lon,t:Date.now()}; S.mode="parcheggiata"; stop=null; hi=0;
+    salva(); disegnaPin(); ui();
+    try{if(vibra&&navigator.vibrate) navigator.vibrate(150);}catch(e){}
+    mostraScheda(true);
+  }
+  function tick(){
+    var now=Date.now();
+    if(S.mode==="guida"){
+      if(stop && now-stop.since>=cfg.sosta*1000){
+        var la=0,lo=0; stop.pts.forEach(function(q){la+=q[0];lo+=q[1];});
+        piazza(la/stop.pts.length,lo/stop.pts.length); return;
+      }
+      /* il GPS tace (auto ferma, il telefono non manda piu' aggiornamenti) */
+      if(!stop && lastFix && now-lastFix.t>=(cfg.sosta+5)*1000 && lastFix.v<cfg.soglia){
+        piazza(lastFix.lat,lastFix.lon); return;
+      }
+    }
+    ui();
+  }
+
+  /* ---------- interfaccia ---------- */
+  function ui(){
+    var now=Date.now(), v=$("v"), st=$("stato");
+    if(!lastFix) v.textContent="–";
+    else if(now-lastFix.t>6000) v.textContent=lastFix.v<STOP_V?"0":"–";
+    else v.textContent=String(Math.round(lastFix.v));
+    st.className="";
+    if(S.mode==="parcheggiata"&&S.pin){ st.className="park"; st.textContent="Auto parcheggiata alle "+ora(S.pin.t); }
+    else if(S.mode==="guida"){
+      st.className="guida";
+      if(stop){ var r=Math.max(0,Math.ceil(cfg.sosta-(now-stop.since)/1000)); st.textContent=r>0?"Fermo… pin tra "+r+" s":"Fermo…"; }
+      else st.textContent="Alla guida";
+    }else st.textContent=lastFix?"In attesa: l'auto si rileva oltre "+cfg.soglia+" km/h":"In attesa della posizione";
+    if(!$("scheda").hidden) aggiornaScheda();
+  }
+  function aggiornaScheda(){
+    if(!S.pin) return;
+    var t="Dalle "+ora(S.pin.t)+" ("+durata(Date.now()-S.pin.t)+")";
+    if(lastFix){ var d=dist(lastFix,S.pin); t+=" · a "+(d<1000?Math.round(d/5)*5+" m":(d/1000).toFixed(1).replace(".",",")+" km")+" da te"; }
+    $("s-info").textContent=t;
+    $("l-apple").href="https://maps.apple.com/?daddr="+S.pin.lat+","+S.pin.lon+"&dirflg=w";
+    $("l-google").href="https://www.google.com/maps/dir/?api=1&destination="+S.pin.lat+","+S.pin.lon+"&travelmode=walking";
+  }
+  function mostraScheda(centra){
+    if(!S.pin) return;
+    if(centra&&map){ segui=false; $("b-me").classList.remove("on"); map.flyTo([S.pin.lat,S.pin.lon],Math.max(map.getZoom(),17)); }
+    aggiornaScheda(); $("scheda").hidden=false;
+  }
+  function rimuoviPin(){
+    S.pin=null; S.mode="attesa"; stop=null; hi=0; salva(); disegnaPin(); $("scheda").hidden=true; ui();
+  }
+
+  $("b-me").addEventListener("click",function(){
+    if(!lastFix){ toast("Posizione non ancora disponibile"); return; }
+    segui=true; $("b-me").classList.add("on");
+    if(map) map.setView([lastFix.lat,lastFix.lon],Math.max(map.getZoom(),16),{animate:true});
+  });
+  $("b-auto").addEventListener("click",function(){
+    if(!S.pin){ toast("Nessuna auto segnata: il pin compare quando ti fermi dopo aver guidato"); return; }
+    mostraScheda(true);
+  });
+  $("b-segna").addEventListener("click",function(){
+    if(!lastFix){ toast("Posizione non ancora disponibile"); return; }
+    piazza(lastFix.lat,lastFix.lon);
+  });
+  $("s-rimuovi").addEventListener("click",rimuoviPin);
+  $("s-chiudi").addEventListener("click",function(){$("scheda").hidden=true;});
+  $("b-imp").addEventListener("click",function(){ $("i-soglia").value=cfg.soglia; $("i-sosta").value=cfg.sosta; $("imp").hidden=false; $("i-soglia").focus(); });
+  $("i-ok").addEventListener("click",function(){
+    var a=parseInt($("i-soglia").value,10), b=parseInt($("i-sosta").value,10);
+    if(isFinite(a)) cfg.soglia=clamp(a,5,80);
+    if(isFinite(b)) cfg.sosta=clamp(b,0,300);
+    salvaCfg(); $("imp").hidden=true; ui();
+  });
+
+  /* ---------- GPS ---------- */
+  var watchId=null, wake=null;
+  function schermoAcceso(){
+    try{
+      if(navigator.wakeLock&&!wake) navigator.wakeLock.request("screen").then(function(w){wake=w; w.addEventListener("release",function(){wake=null;});}).catch(function(){});
+    }catch(e){}
+  }
+  function avvia(){
+    errore("");
+    if(!navigator.geolocation){ errore("Questo dispositivo non supporta la posizione."); return; }
+    if(window.isSecureContext===false){ errore("Serve una connessione sicura (https)."); return; }
+    if(watchId!=null) return;
+    $("avvio").hidden=true; $("b-gps").hidden=true;
+    try{localStorage.setItem(KA,"1");}catch(e){}
+    watchId=navigator.geolocation.watchPosition(onFix,function(e){
+      if(e&&e.code===1){
+        navigator.geolocation.clearWatch(watchId); watchId=null; try{localStorage.removeItem(KA);}catch(x){}
+        $("avvio").hidden=false; $("b-gps").hidden=true;
+        errore("Posizione negata. Abilitala per questo sito nelle impostazioni del browser e riprova.");
+      }else toast("Segnale GPS debole…");
+    },{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+    schermoAcceso();
+  }
+  $("avvia").addEventListener("click",avvia);
+  $("b-gps").addEventListener("click",avvia);
+  document.addEventListener("visibilitychange",function(){ if(!document.hidden&&watchId!=null) schermoAcceso(); });
+
+  /* ---------- avvio ---------- */
+  iniziaMappa();
+  if(S.pin){            /* auto gia' segnata: mostro subito dov'e', il GPS si riattiva con un tocco */
+    $("avvio").hidden=true; $("b-gps").hidden=false; mostraScheda(false);
+  }
+  setInterval(tick,500);
+  ui();
+  try{
+    if(localStorage.getItem(KA)==="1"&&navigator.permissions&&navigator.permissions.query){
+      navigator.permissions.query({name:"geolocation"}).then(function(r){ if(r.state==="granted") avvia(); }).catch(function(){});
+    }
+  }catch(e){}
+})();
+</script>
+<script>if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){});});}</script>
+</body>
+</html>
